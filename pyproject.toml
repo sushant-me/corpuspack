@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "corpuspack"
+version = "0.1.0"
+description = "Export a repository as a verifiable dataset bundle: PRs, reviews, source, licence manifest, secret scan, checksums."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Sushant", url = "https://github.com/sushant-me" }]
+keywords = ["dataset", "corpus", "github", "training-data", "provenance"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+]
+
+[project.scripts]
+corpuspack = "corpuspack.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["corpuspack*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

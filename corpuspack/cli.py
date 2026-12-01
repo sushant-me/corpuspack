@@ -7,7 +7,7 @@ import os
 import sys
 
 from . import __version__
-from .build import checksums, export, zip_dir
+from .build import assemble, checksums, export, zip_dir
 from .github import GitHub
 
 
@@ -42,6 +42,20 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bundle(args: argparse.Namespace) -> int:
+    out = os.path.abspath(args.out)
+    totals = assemble([os.path.abspath(b) for b in args.bundles], out, name=args.name)
+    checksums(out)
+    print(f"{totals['repositories']} repositories: {totals['prs_total']} PRs "
+          f"({totals['prs_merged']} merged), {totals['review_threads']} review thread(s), "
+          f"{totals['secret_findings']} secret finding(s)")
+    print(f"bundle: {out}")
+    if args.zip:
+        dest = f"{out}.zip"
+        print(f"archive: {dest} sha256={zip_dir(out, dest)}")
+    return 0
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     from .build import scan_secrets
     findings = scan_secrets(os.path.abspath(args.worktree), args.report, args.gitleaks)
@@ -63,6 +77,13 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--force", action="store_true", help="allow a non-empty output directory")
     b.add_argument("--gitleaks", default="gitleaks", help="gitleaks binary")
     b.set_defaults(func=cmd_build)
+
+    a = sub.add_parser("bundle", help="combine exported bundles into one deliverable")
+    a.add_argument("bundles", nargs="+", help="bundle directories produced by `build`")
+    a.add_argument("--out", required=True)
+    a.add_argument("--name", default="corpus")
+    a.add_argument("--zip", action="store_true")
+    a.set_defaults(func=cmd_bundle)
 
     s = sub.add_parser("scan", help="secret-scan one worktree")
     s.add_argument("--worktree", required=True)

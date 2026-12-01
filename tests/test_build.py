@@ -13,7 +13,7 @@ from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from corpuspack.build import checksums, export  # noqa: E402
+from corpuspack.build import assemble, checksums, export  # noqa: E402
 from corpuspack.cli import main  # noqa: E402
 from corpuspack.github import GitHub, GitHubError  # noqa: E402
 
@@ -122,6 +122,47 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(open(os.path.join(self.out, rel), "rb").read()).hexdigest(), digest)
 
         self.assertIn("NOT performed", open(os.path.join(self.out, "secret-scan.txt")).read())
+
+
+class AssembleTests(unittest.TestCase):
+    def _bundle(self, root, name, prs, merged, reviews, lic="MIT"):
+        d = os.path.join(root, name)
+        os.makedirs(os.path.join(d, "code"))
+        with open(os.path.join(d, "code", f"{name}.tar.gz"), "wb") as fh:
+            fh.write(name.encode())
+        manifest = {"generated": "2026-12-01", "repo": {
+            "name": name, "license": lic, "prs_total": prs, "prs_merged": merged,
+            "review_threads": reviews, "review_comments": 0, "source_files": 10,
+            "binary_files_excluded": 2, "secret_findings": 0}}
+        with open(os.path.join(d, "manifest.json"), "w") as fh:
+            json.dump(manifest, fh)
+        return d
+
+    def test_assemble_sums_and_writes_readme(self):
+        with tempfile.TemporaryDirectory() as root:
+            a = self._bundle(root, "alpha", 5, 3, 0)
+            b = self._bundle(root, "beta", 2, 2, 0, lic="Apache-2.0")
+            out = os.path.join(root, "corpus")
+            totals = assemble([a, b], out, name="demo")
+            self.assertEqual(totals["repositories"], 2)
+            self.assertEqual(totals["prs_total"], 7)
+            self.assertEqual(totals["prs_merged"], 5)
+            self.assertEqual(totals["licenses"], ["Apache-2.0", "MIT"])
+
+            manifest = json.load(open(os.path.join(out, "manifest.json")))
+            self.assertEqual(manifest["totals"]["prs_total"], 7)
+            self.assertEqual(len(manifest["repositories"]), 2)
+
+            readme = open(os.path.join(out, "README.md")).read()
+            self.assertIn("alpha", readme)
+            self.assertIn("beta", readme)
+            self.assertIn("7 PRs", readme)
+
+            checksums(out)
+            for line in open(os.path.join(out, "SHA256SUMS")):
+                digest, rel = line.split()
+                self.assertEqual(
+                    hashlib.sha256(open(os.path.join(out, rel), "rb").read()).hexdigest(), digest)
 
 
 class CliTests(unittest.TestCase):

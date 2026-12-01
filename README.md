@@ -48,6 +48,9 @@ corpuspack build sushant-me/Portfolio \
   --out bundles/Portfolio \
   --zip
 
+# combine several exported bundles into one deliverable
+corpuspack bundle bundles/* --out bundles/corpus --name "portfolio-2026-12" --zip
+
 # secret-scan only
 corpuspack scan --worktree ~/Work/Portfolio --report /tmp/scan.json
 ```
@@ -63,6 +66,13 @@ Exit status: `0` on success, `1` if `scan` found anything or `build` found secre
    bundle says `scan NOT performed` and the build prints a warning.
 4. **Checksums or it did not happen.** `SHA256SUMS` covers every delivered file.
 5. **No credentials.** The tool never reads tokens; it delegates auth to `gh`.
+
+## The combined bundle
+
+`corpuspack bundle` sums the per-repository entries into one `manifest.json`, writes a
+README table (PRs, merges, review threads, source files, exclusions, findings), and
+hashes the whole tree. Each `./<repo>/` stays self-contained, so a buyer can review one
+repository without opening the others.
 
 ## Verifying a bundle
 

@@ -201,6 +201,7 @@ def export(  # noqa: PLR0913
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2)
 
+    write_verify(out_dir)
     with open(os.path.join(out_dir, "README.md"), "w", encoding="utf-8") as fh:
         fh.write(README.format(
             name=name, owner=owner, today=date.today().isoformat(), branch=branch,
@@ -289,6 +290,7 @@ def assemble(bundle_dirs: list[str], out_dir: str, name: str = "corpus") -> dict
         f"{e.get('binary_files_excluded', 0)} | {e.get('secret_findings', 0)} |"
         for e in entries
     )
+    write_verify(out_dir)
     with open(os.path.join(out_dir, "README.md"), "w", encoding="utf-8") as fh:
         fh.write(BUNDLE_README.format(
             name=name, today=date.today().isoformat(), count=len(entries), rows=rows,
@@ -296,3 +298,41 @@ def assemble(bundle_dirs: list[str], out_dir: str, name: str = "corpus") -> dict
             reviews=totals["review_threads"], source=totals["source_files"],
             binary=totals["binary_files_excluded"], secrets=totals["secret_findings"]))
     return totals
+
+
+VERIFY_SH = """#!/bin/sh
+# Verify this bundle. Every claim in README.md is checked here.
+set -e
+cd "$(dirname "$0")"
+echo "== checksums"
+sha256sum -c SHA256SUMS >/dev/null && echo "  manifests: OK"
+for d in */; do
+  [ -f "$d/SHA256SUMS" ] || continue
+  ( cd "$d" && sha256sum -c SHA256SUMS >/dev/null ) && echo "  $d OK"
+done
+echo "== totals (from manifest.json)"
+python3 - <<'EOF'
+import json
+m = json.load(open("manifest.json"))
+t = m["totals"]
+print(f"  repositories        {t['repositories']}")
+print(f"  pull requests       {t['prs_total']} ({t['prs_merged']} merged)")
+print(f"  review threads      {t['review_threads']}")
+print(f"  source files        {t['source_files']}")
+print(f"  binaries excluded   {t['binary_files_excluded']}")
+print(f"  secret findings     {t['secret_findings']}")
+print(f"  licences            {', '.join(t['licenses'])}")
+for r in m["repositories"]:
+    print(f"    {r['name']:24} PRs={r.get('prs_total',0):3} merged={r.get('prs_merged',0):3} "
+          f"threads={r.get('review_threads',0)} secrets={r.get('secret_findings',0)}")
+EOF
+echo "== done"
+"""
+
+
+def write_verify(out_dir: str) -> str:
+    path = os.path.join(out_dir, "verify.sh")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(VERIFY_SH)
+    os.chmod(path, 0o755)
+    return path

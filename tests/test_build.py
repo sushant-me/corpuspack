@@ -164,6 +164,11 @@ class AssembleTests(unittest.TestCase):
                 self.assertEqual(
                     hashlib.sha256(open(os.path.join(out, rel), "rb").read()).hexdigest(), digest)
 
+            verify = os.path.join(out, "verify.sh")
+            self.assertTrue(os.path.exists(verify))
+            self.assertTrue(os.access(verify, os.X_OK))
+            self.assertIn("sha256sum -c", open(verify).read())
+
 
 class CliTests(unittest.TestCase):
     def test_cli_version(self):

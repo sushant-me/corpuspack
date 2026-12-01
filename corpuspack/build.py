@@ -334,6 +334,7 @@ print(f"  review threads      {t['review_threads']}")
 print(f"  source files        {t['source_files']}")
 print(f"  binaries excluded   {t['binary_files_excluded']}")
 print(f"  secret findings     {t['secret_findings']}")
+print(f"  PII matches (masked) {t.get('pii_matches', 0)}")
 print(f"  licences            {', '.join(t['licenses'])}")
 for r in m["repositories"]:
     print(f"    {r['name']:24} PRs={r.get('prs_total',0):3} merged={r.get('prs_merged',0):3} "
@@ -362,7 +363,12 @@ PII_ALLOW = re.compile(
     r"|^you@|^user@|^test@|^dev@|^name@|^email@|^a@b\.c$)",
     re.I,
 )
-PII_SKIP_EXT = re.compile(r"\.(?:lock|sum|jsonl|min\.js|min\.css|svg|map)$", re.I)
+PII_SKIP_EXT = re.compile(
+    r"\.(?:lock|sum|jsonl|min\.js|min\.css|svg|map|pdf|mp4|mov|webm|png|jpe?g|gif|webp"
+    r"|ico|zip|gz|tgz|woff2?|ttf|otf|onnx|bin|traineddata|tiff?|bmp|mp3|wav)$", re.I)
+# Asset-catalogue and build-artefact names look like mail addresses: Icon@1x.png.
+PII_FALSE_SHAPE = re.compile(
+    r"(@\d+x\.(png|jpg|jpeg|svg|pdf)$|\.(png|jpe?g|gif|svg|pdf|mp4|webp)$)", re.I)
 
 
 def _mask(value: str) -> str:
@@ -378,15 +384,20 @@ def scan_pii(worktree: str) -> list[dict]:
     for rel, size, _sha in git_files(worktree):
         if size > 2_000_000 or PII_SKIP_EXT.search(rel):
             continue
+        full = os.path.join(worktree, rel)
         try:
-            with open(os.path.join(worktree, rel), encoding="utf-8", errors="ignore") as fh:
+            with open(full, "rb") as fh:
+                head = fh.read(8192)
+            if b"\x00" in head:
+                continue                      # binary; extensions cannot be trusted
+            with open(full, encoding="utf-8", errors="ignore") as fh:
                 text = fh.read()
         except OSError:
             continue
         for kind, rx in PII_PATTERNS.items():
             for m in rx.finditer(text):
                 val = m.group(0)
-                if kind == "email" and PII_ALLOW.search(val):
+                if kind == "email" and (PII_ALLOW.search(val) or PII_FALSE_SHAPE.search(val)):
                     continue
                 key = (rel, kind)
                 entry = hits.setdefault(key, {"path": rel, "kind": kind, "count": 0,

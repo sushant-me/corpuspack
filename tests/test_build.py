@@ -73,6 +73,8 @@ def make_repo(root: str) -> str:
     run("git", "config", "user.name", "dev")
     with open(os.path.join(work, "app.ts"), "w") as fh:
         fh.write("export const x = 1\n")
+    with open(os.path.join(work, "contact.md"), "w") as fh:
+        fh.write("Reach sushant@realdomain.com or +977 9812345678\n")
     with open(os.path.join(work, "photo.jpg"), "wb") as fh:
         fh.write(b"\xff\xd8\xff" + b"0" * 100)
     run("git", "add", ".")
@@ -97,7 +99,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(entry["prs_total"], 1)
         self.assertEqual(entry["prs_merged"], 1)
         self.assertEqual(entry["review_threads"], 0)  # zero is reported as zero
-        self.assertEqual(entry["source_files"], 1)
+        self.assertEqual(entry["source_files"], 2)
         self.assertEqual(entry["binary_files_excluded"], 1)
 
         manifest = json.load(open(os.path.join(self.out, "manifest.json")))
@@ -122,6 +124,11 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(open(os.path.join(self.out, rel), "rb").read()).hexdigest(), digest)
 
         self.assertIn("NOT performed", open(os.path.join(self.out, "secret-scan.txt")).read())
+
+        pii_text = open(os.path.join(self.out, "pii-scan.txt")).read()
+        self.assertIn("2 match(es)", pii_text)
+        self.assertNotIn("sushant@realdomain.com", pii_text)   # values are masked
+        self.assertEqual(entry["pii_matches"], 2)
 
 
 class AssembleTests(unittest.TestCase):

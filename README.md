@@ -20,6 +20,7 @@ bundle/
 ├── code/<repo>.tar.gz   # source only — binaries, media, models and fonts excluded
 ├── excluded-media.txt   # every excluded path with size and blob hash
 ├── secret-scan.txt      # full-history gitleaks result, redacted
+├── pii-scan.txt         # email/phone matches, masked
 ├── gitleaks.json        # raw report
 ├── LICENSES.md          # SPDX licence manifest
 ├── README.md            # human summary of the bundle
@@ -66,6 +67,9 @@ Exit status: `0` on success, `1` if `scan` found anything or `build` found secre
    bundle says `scan NOT performed` and the build prints a warning.
 4. **Checksums or it did not happen.** `SHA256SUMS` covers every delivered file.
 5. **No credentials.** The tool never reads tokens; it delegates auth to `gh`.
+6. **PII is counted, never echoed.** Emails and Nepali mobile numbers are listed by
+   file and count with the value masked (`su****@domain`), so the bundle proves what it
+   contains without shipping it a second time.
 
 ## The combined bundle
 

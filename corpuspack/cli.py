@@ -48,7 +48,7 @@ def cmd_bundle(args: argparse.Namespace) -> int:
     checksums(out)
     print(f"{totals['repositories']} repositories: {totals['prs_total']} PRs "
           f"({totals['prs_merged']} merged), {totals['review_threads']} review thread(s), "
-          f"{totals['secret_findings']} secret finding(s)")
+          f"{totals['secret_findings']} secret finding(s), {totals['pii_matches']} PII match(es)")
     print(f"bundle: {out}")
     if args.zip:
         dest = f"{out}.zip"
